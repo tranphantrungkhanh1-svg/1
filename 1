@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KhanhAI - Nền tảng AI Đa chức năng</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- Marked.js để render Markdown (code, bảng, in đậm...) -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <style>
+        /* Tùy chỉnh thanh cuộn phong cách ChatGPT Dark Mode */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #212121;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #424242;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #555;
+        }
+        body {
+            background-color: #212121;
+            color: #ececec;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+        /* Định dạng nội dung Markdown trả về */
+        .markdown-body pre {
+            background-color: #0d0d0d;
+            padding: 12px;
+            border-radius: 8px;
+            overflow-x: auto;
+            margin: 10px 0;
+            border: 1px solid #333;
+        }
+        .markdown-body code {
+            font-family: 'Courier New', Courier, monospace;
+            background-color: #2f2f2f;
+            padding: 2px 5px;
+            border-radius: 4px;
+            font-size: 0.9em;
+        }
+        .markdown-body pre code {
+            background-color: transparent;
+            padding: 0;
+        }
+        .markdown-body ul {
+            list-style-type: disc;
+            margin-left: 20px;
+            margin-bottom: 10px;
+        }
+        .markdown-body ol {
+            list-style-type: decimal;
+            margin-left: 20px;
+            margin-bottom: 10px;
+        }
+        .markdown-body p {
+            margin-bottom: 10px;
+            line-height: 1.6;
+        }
+        .typing-dot {
+            animation: typing 1.4s infinite ease-in-out both;
+        }
+        .typing-dot:nth-child(1) { animation-delay: -0.32s; }
+        .typing-dot:nth-child(2) { animation-delay: -0.16s; }
+        @keyframes typing {
+            0%, 80%, 100% { transform: scale(0); }
+            40% { transform: scale(1); }
+        }
+    </style>
+</head>
+<body class="flex h-screen overflow-hidden">
+
+    <!-- Overlay cho Mobile khi mở Sidebar -->
+    <div id="sidebar-overlay" class="fixed inset-0 bg-black/60 z-20 hidden md:hidden" onclick="toggleSidebar()"></div>
+
+    <!-- SIDEBAR (Thanh điều hướng trái) -->
+    <aside id="sidebar" class="fixed md:static inset-y-0 left-0 z-30 w-64 bg-[#171717] flex flex-col justify-between transition-transform duration-300 -translate-x-full md:translate-x-0 border-r border-white/10">
+        <div class="p-3">
+            <!-- Nút tạo đoạn chat mới -->
+            <button onclick="startNewChat()" class="w-full flex items-center justify-between px-3 py-2.5 rounded-lg hover:bg-[#212121] transition text-sm font-medium border border-white/10">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-6 h-6 rounded-full bg-emerald-600 flex items-center justify-center text-xs font-bold text-white">K</div>
+                    <span>Đoạn chat mới</span>
+                </div>
+                <i class="fa-regular fa-pen-to-square text-gray-400"></i>
+            </button>
+
+            <!-- Chọn Chức năng AI -->
+            <div class="mt-5">
+                <p class="px-3 text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Công cụ KhanhAI</p>
+                <div class="space-y-1">
+                    <button onclick="setMode('chat')" id="btn-mode-chat" class="mode-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm bg-[#2f2f2f] text-white font-medium">
+                        <i class="fa-solid fa-comments text-emerald-400 w-4"></i>
+                        <span>Chatbot Đa Năng</span>
+                    </button>
+                    <button onclick="setMode('study')" id="btn-mode-study" class="mode-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-gray-300 hover:bg-[#212121] transition">
+                        <i class="fa-solid fa-graduation-cap text-blue-400 w-4"></i>
+                        <span>Trợ Lý Học Tập</span>
+                    </button>
+                    <button onclick="setMode('image')" id="btn-mode-image" class="mode-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-gray-300 hover:bg-[#212121] transition">
+                        <i class="fa-solid fa-wand-magic-sparkles text-purple-400 w-4"></i>
+                        <span>Tạo Ảnh AI</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Lịch sử trò chuyện mẫu -->
+            <div class="mt-6">
+                <p class="px-3 text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Gần đây</p>
+                <div id="history-list" class="space-y-1 text-sm text-gray-300 max-h-48 overflow-y-auto">
+                    <div class="px-3 py-2 rounded-lg hover:bg-[#212121] cursor-pointer truncate text-gray-400 italic text-xs">
+                        Chưa có lịch sử lưu trữ
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Phần dưới Sidebar: Cài đặt API & Thông tin -->
+        <div class="p-3 border-t border-white/10 space-y-1">
+            <button onclick="openSettings()" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-gray-300 hover:bg-[#212121] transition">
+                <i class="fa-solid fa-gear text-gray-400 w-4"></i>
+                <span>Cài đặt API Key</span>
+                <span id="api-status-dot" class="ml-auto w-2 h-2 rounded-full bg-yellow-500" title="Đang dùng chế độ Demo"></span>
+            </button>
+            <div class="flex items-center gap-3 px-3 py-2">
+                <div class="w-8 h-8 rounded-full bg-gradient-to-tr from-emerald-500 to-teal-700 flex items-center justify-center font-bold text-sm">
+                    KA
+                </div>
+                <div class="text-xs">
+                    <p class="font-semibold text-white">KhanhAI Studio</p>
+                    <p class="text-gray-400">Phiên bản v1.0 Pro</p>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- MAIN CONTENT (Khu vực làm việc chính) -->
+    <main class="flex-1 flex flex-col h-full relative bg-[#212121]">
+        
+        <!-- Header trên cùng -->
+        <header class="h-14 flex items-center justify-between px-4 border-b border-white/5">
+            <div class="flex items-center gap-3">
+                <button onclick="toggleSidebar()" class="md:hidden text-gray-400 hover:text-white p-2">
+                    <i class="fa-solid fa-bars text-lg"></i>
+                </button>
+                <div class="flex items-center gap-2 cursor-pointer" onclick="openSettings()">
+                    <span class="font-semibold text-lg tracking-tight">KhanhAI</span>
+                    <span id="current-mode-badge" class="text-xs bg-[#2f2f2f] text-emerald-400 px-2.5 py-0.5 rounded-full border border-emerald-500/30">
+                        Chatbot 4.0
+                    </span>
+                </div>
+            </div>
+            <button onclick="startNewChat()" title="Làm mới cuộc trò chuyện" class="text-gray-400 hover:text-white p-2 rounded-lg hover:bg-[#2f2f2f] transition">
+                <i class="fa-solid fa-rotate-right"></i>
+            </button>
+        </header>
+
+        <!-- Khu vực hiển thị tin nhắn -->
+        <div id="chat-container" class="flex-1 overflow-y-auto px-4 py-6">
+            <div id="messages-wrapper" class="max-w-3xl mx-auto space-y-6">
+                
+                <!-- Màn hình chào mừng mặc định -->
+                <div id="welcome-screen" class="flex flex-col items-center justify-center text-center mt-12 md:mt-20 space-y-6">
+                    <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-700 flex items-center justify-center shadow-lg shadow-emerald-900/30">
+                        <i class="fa-solid fa-robot text-3xl text-white"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-2xl md:text-3xl font-bold text-white mb-2">Xin chào! Tôi là KhanhAI</h1>
+                        <p class="text-gray-400 text-sm md:text-base max-w-md mx-auto">
+                            Nền tảng AI đa năng hỗ trợ giải đáp thắc mắc, gia sư học tập và sáng tạo hình ảnh từ văn bản.
+                        </p>
+                    </div>
+
+                    <!-- Gợi ý nhanh -->
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-3 w-full max-w-2xl pt-4 text-left">
+                        <button onclick="useSuggestion('chat', 'Lên kế hoạch học lập trình web trong 30 ngày cho người mới bắt đầu')" class="p-3.5 rounded-xl bg-[#2f2f2f]/60 hover:bg-[#2f2f2f] border border-white/10 transition">
+                            <i class="fa-solid fa-code text-emerald-400 mb-2"></i>
+                            <p class="text-xs font-medium text-gray-200">Lên lộ trình học lập trình web 30 ngày</p>
+                        </button>
+                        <button onclick="useSuggestion('study', 'Giải thích định lý Pythagore và cho 2 bài tập ví dụ có lời giải chi tiết')" class="p-3.5 rounded-xl bg-[#2f2f2f]/60 hover:bg-[#2f2f2f] border border-white/10 transition">
+                            <i class="fa-solid fa-book-open text-blue-400 mb-2"></i>
+                            <p class="text-xs font-medium text-gray-200">Giải thích định lý Pythagore & bài tập</p>
+                        </button>
+                        <button onclick="useSuggestion('image', 'A futuristic cyberpunk city in Vietnam at night, neon lights, realistic 8k')" class="p-3.5 rounded-xl bg-[#2f2f2f]/60 hover:bg-[#2f2f2f] border border-white/10 transition">
+                            <i class="fa-solid fa-image text-purple-400 mb-2"></i>
+                            <p class="text-xs font-medium text-gray-200">Tạo ảnh thành phố Cyberpunk Việt Nam</p>
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- Khu vực nhập liệu (Input Box) -->
+        <div class="p-4 bg-[#212121]">
+            <div class="max-w-3xl mx-auto">
+                <div class="relative flex items-end bg-[#2f2f2f] rounded-2xl border border-white/10 focus-within:border-white/30 shadow-lg px-4 py-3">
+                    <textarea 
+                        id="user-input" 
+                        rows="1" 
+                        placeholder="Nhắn tin cho KhanhAI..." 
+                        class="w-full bg-transparent text-white placeholder-gray-400 focus:outline-none resize-none max-h-40 text-sm md:text-base leading-relaxed"
+                        onkeydown="handleKeyDown(event)"
+                        oninput="autoResize(this)"
+                    ></textarea>
+                    <button 
+                        id="send-btn"
+                        onclick="sendMessage()" 
+                        class="ml-3 p-2 rounded-xl bg-white text-black hover:bg-gray-200 disabled:opacity-40 disabled:cursor-not-allowed transition flex-shrink-0"
+                    >
+                        <i class="fa-solid fa-arrow-up text-sm"></i>
+                    </button>
+                </div>
+                <p class="text-center text-[11px] text-gray-500 mt-2">
+                    KhanhAI có thể mắc lỗi. Hãy kiểm tra lại các thông tin quan trọng.
+                </p>
+            </div>
+        </div>
+    </main>
+
+    <!-- MODAL CÀI ĐẶT API KEY -->
+    <div id="settings-modal" class="fixed inset-0 bg-black/70 z-50 hidden items-center justify-center p-4">
+        <div class="bg-[#2f2f2f] border border-white/15 rounded-2xl max-w-md w-full p-6 shadow-2xl">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-lg font-bold text-white flex items-center gap-2">
+                    <i class="fa-solid fa-key text-emerald-400"></i> Cấu hình trí tuệ nhân tạo
+                </h3>
+                <button onclick="closeSettings()" class="text-gray-400 hover:text-white">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <p class="text-xs text-gray-300 mb-4 leading-relaxed">
+                Để KhanhAI trả lời thông minh thực sự, hãy dán <strong>Google Gemini API Key</strong> miễn phí của bạn vào bên dưới. Key được lưu an toàn ngay trên trình duyệt của bạn.
+            </p>
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-xs font-medium text-gray-300 mb-1">Gemini API Key</label>
+                    <input type="password" id="api-key-input" placeholder="AIzaSy..." class="w-full bg-[#171717] border border-white/15 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500">
+                </div>
+                <div class="flex justify-between items-center pt-2">
+                    <a href="https://aistudio.google.com/app/apikey" target="_blank" class="text-xs text-emerald-400 hover:underline">
+                        Lấy API Key miễn phí tại đây <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+                    </a>
+                    <div class="flex gap-2">
+                        <button onclick="closeSettings()" class="px-4 py-2 rounded-lg text-xs font-medium text-gray-300 hover:bg-white/10">Hủy</button>
+                        <button onclick="saveSettings()" class="px-4 py-2 rounded-lg text-xs font-medium bg-emerald-600 hover:bg-emerald-500 text-white">Lưu cài đặt</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- JAVASCRIPT XỬ LÝ LOGIC -->
+    <script>
+        let currentMode = 'chat'; // 'chat' | 'study' | 'image'
+        let geminiApiKey = localStorage.getItem('khanhai_gemini_key') || '';
+        let chatHistory = [];
+
+        // Khởi tạo trạng thái ban đầu
+        window.onload = () => {
+            updateApiStatus();
+            if (geminiApiKey) {
+                document.getElementById('api-key-input').value = geminiApiKey;
+            }
+        };
+
+        // Mở/Đóng Sidebar trên điện thoại
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const overlay = document.getElementById('sidebar-overlay');
+            sidebar.classList.toggle('-translate-x-full');
+            overlay.classList.toggle('hidden');
+        }
+
+        // Chuyển đổi chế độ hoạt động
+        function setMode(mode) {
+            currentMode = mode;
+            
+            // Cập nhật UI nút bấm
+            document.querySelectorAll('.mode-btn').forEach(btn => {
+                btn.classList.remove('bg-[#2f2f2f]', 'text-white', 'font-medium');
+                btn.classList.add('text-gray-300');
+            });
+            const activeBtn = document.getElementById(`btn-mode-${mode}`);
+            activeBtn.classList.add('bg-[#2f2f2f]', 'text-white', 'font-medium');
+            activeBtn.classList.remove('text-gray-300');
+
+            // Cập nhật Badge và Placeholder
+            const badge = document.getElementById('current-mode-badge');
+            const input = document.getElementById('user-input');
+
+            if (mode === 'chat') {
+                badge.innerText = 'Chatbot 4.0';
+                badge.className = 'text-xs bg-[#2f2f2f] text-emerald-400 px-2.5 py-0.5 rounded-full border border-emerald-500/30';
+                input.placeholder = 'Nhắn tin cho KhanhAI...';
+            } else if (mode === 'study') {
+                badge.innerText = 'Trợ lý Học tập';
+                badge.className = 'text-xs bg-[#2f2f2f] text-blue-400 px-2.5 py-0.5 rounded-full border border-blue-500/30';
+                input.placeholder = 'Nhập câu hỏi bài tập, kiến thức cần giải đáp...';
+            } else if (mode === 'image') {
+                badge.innerText = 'Tạo ảnh AI';
+                badge.className = 'text-xs bg-[#2f2f2f] text-purple-400 px-2.5 py-0.5 rounded-full border border-purple-500/30';
+                input.placeholder = 'Mô tả bức ảnh bạn muốn tạo (nên dùng tiếng Anh để đẹp nhất)...';
+            }
+
+            if (window.innerWidth < 768) toggleSidebar();
+        }
+
+        // Dùng gợi ý có sẵn
+        function useSuggestion(mode, text) {
+            setMode(mode);
+            if (window.innerWidth < 768) {
+                document.getElementById('sidebar').classList.add('-translate-x-full');
+                document.getElementById('sidebar-overlay').classList.add('hidden');
+            }
+            const input = document.getElementById('user-input');
+            input.value = text;
+            sendMessage();
+        }
+
+        // Bắt đầu đoạn chat mới
+        function startNewChat() {
+            chatHistory = [];
+            const wrapper = document.getElementById('messages-wrapper');
+            wrapper.innerHTML = '';
+            location.reload(); // Tải lại màn hình chào mừng sạch sẽ
+        }
+
+        // Tự động giãn chiều cao ô nhập liệu
+        function autoResize(textarea) {
+            textarea.style.height = 'auto';
+            textarea.style.height = textarea.scrollHeight + 'px';
+        }
+
+        // Nhấn Enter để gửi, Shift+Enter để xuống dòng
+        function handleKeyDown(e) {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                sendMessage();
+            }
+        }
+
+        // Quản lý Modal Cài đặt
+        function openSettings() {
+            document.getElementById('settings-modal').classList.remove('hidden');
+            document.getElementById('settings-modal').classList.add('flex');
+        }
+        function closeSettings() {
+            document.getElementById('settings-modal').classList.add('hidden');
+            document.getElementById('settings-modal').classList.remove('flex');
+        }
+        function saveSettings() {
+            const key = document.getElementById('api-key-input').value.trim();
+            geminiApiKey = key;
+            localStorage.setItem('khanhai_gemini_key', key);
+            updateApiStatus();
+            closeSettings();
+            alert(key ? 'Đã lưu API Key thành công! KhanhAI đã sẵn sàng.' : 'Đã xóa API Key, chuyển sang chế độ Demo.');
+        }
+        function updateApiStatus() {
+            const dot = document.getElementById('api-status-dot');
+            if (geminiApiKey) {
+                dot.className = 'ml-auto w-2 h-2 rounded-full bg-emerald-500';
+                dot.title = 'Đã kết nối Gemini API';
+            } else {
+                dot.className = 'ml-auto w-2 h-2 rounded-full bg-yellow-500';
+                dot.title = 'Đang dùng chế độ Demo';
+            }
+        }
+
+        // Gửi tin nhắn
+        async function sendMessage() {
+            const input = document.getElementById('user-input');
+            const text = input.value.trim();
+            if (!text) return;
+
+            // Ẩn màn hình chào mừng
+            const welcome = document.getElementById('welcome-screen');
+            if (welcome) welcome.remove();
+
+            // Thêm vào lịch sử thanh bên
+            addToHistorySidebar(text);
+
+            // Hiển thị tin nhắn người dùng
+            appendMessage('user', text);
+            input.value = '';
+            input.style.height = 'auto';
+
+            // Hiển thị hiệu ứng AI đang gõ
+            const loadingId = appendLoading();
+
+            try {
+                if (currentMode === 'image') {
+                    // Chế độ tạo ảnh (Sử dụng Pollinations AI miễn phí không cần key)
+                    const encodedPrompt = encodeURIComponent(text);
+                    const seed = Math.floor(Math.random() * 100000);
+                    const imageUrl = `https://image.pollinations.ai/prompt/${encodedPrompt}?width=1024&height=1024&seed=${seed}&nologo=true`;
+                    
+                    // Chờ tải ảnh xong mới hiển thị
+                    const img = new Image();
+                    img.onload = () => {
+                        removeLoading(loadingId);
+                        appendImageMessage(imageUrl, text);
+                    };
+                    img.onerror = () => {
+                        removeLoading(loadingId);
+                        appendMessage('ai', 'Xin lỗi, không thể tạo ảnh lúc này. Vui lòng thử lại sau.');
+                    };
+                    img.src = imageUrl;
+                } else {
+                    // Chế độ Chatbot hoặc Trợ lý học tập
+                    const reply = await fetchAIResponse(text);
+                    removeLoading(loadingId);
+                    appendMessage('ai', reply);
+                }
+            } catch (error) {
+                removeLoading(loadingId);
+                appendMessage('ai', `**Lỗi kết nối:** ${error.message}`);
+            }
+        }
+
+        // Gọi API Gemini hoặc chạy Demo nếu chưa có Key
+        async function fetchAIResponse(prompt) {
+            const systemInstruction = currentMode === 'study' 
+                ? "Bạn là Trợ lý Học tập KhanhAI. Hãy giải thích kiến thức rõ ràng, từng bước, dễ hiểu, có ví dụ minh họa và khuyến khích tư duy của học sinh."
+                : "Bạn là KhanhAI, một trợ lý AI thông minh, thân thiện và hữu ích. Hãy trả lời bằng tiếng Việt tự nhiên, định dạng Markdown rõ ràng.";
+
+            if (!geminiApiKey) {
+                // Giả lập độ trễ khi chưa nhập API Key
+                await new Promise(r => setTimeout(r, 800));
+                return `*(Chế độ Demo - Chưa có API Key)*\n\nBạn vừa hỏi ở chế độ **${currentMode === 'study' ? 'Trợ lý học tập' : 'Chatbot'}**: *"${prompt}"*\n\nĐể **KhanhAI** trả lời thông minh mọi câu hỏi thực tế, bạn hãy bấm vào **Cài đặt API Key** ở góc dưới bên trái và dán Google Gemini API Key miễn phí vào nhé!`;
+            }
+
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${geminiApiKey}`;
+            const response = await fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    contents: [{
+                        parts: [{ text: `${systemInstruction}\n\nCâu hỏi của người dùng: ${prompt}` }]
+                    }]
+                })
+            });
+
+            if (!response.ok) {
+                const errData = await response.json();
+                throw new Error(errData.error?.message || 'API Key không hợp lệ hoặc đã hết hạn mức.');
+            }
+
+            const data = await response.json();
+            return data.candidates[0].content.parts[0].text;
+        }
+
+        // Hiển thị tin nhắn lên giao diện
+        function appendMessage(sender, text) {
+            const wrapper = document.getElementById('messages-wrapper');
+            const div = document.createElement('div');
+            
+            if (sender === 'user') {
+                div.className = 'flex justify-end';
+                div.innerHTML = `
+                    <div class="bg-[#2f2f2f] text-white px-4 py-3 rounded-2xl max-w-[85%] md:max-w-[75%] text-sm md:text-base leading-relaxed shadow">
+                        ${escapeHtml(text)}
+                    </div>
+                `;
+            } else {
+                div.className = 'flex items-start gap-3.5';
+                div.innerHTML = `
+                    <div class="w-8 h-8 rounded-full bg-emerald-600 flex items-center justify-center flex-shrink-0 mt-1">
+                        <i class="fa-solid fa-robot text-xs text-white"></i>
+                    </div>
+                    <div class="markdown-body text-gray-100 text-sm md:text-base flex-1 overflow-hidden">
+                        ${marked.parse(text)}
+                    </div>
+                `;
+            }
+            wrapper.appendChild(div);
+            scrollToBottom();
+        }
+
+        // Hiển thị tin nhắn hình ảnh
+        function appendImageMessage(url, prompt) {
+            const wrapper = document.getElementById('messages-wrapper');
+            const div = document.createElement('div');
+            div.className = 'flex items-start gap-3.5';
+            div.innerHTML = `
+                <div class="w-8 h-8 rounded-full bg-purple-600 flex items-center justify-center flex-shrink-0 mt-1">
+                    <i class="fa-solid fa-wand-magic-sparkles text-xs text-white"></i>
+                </div>
+                <div class="space-y-2 max-w-md">
+                    <p class="text-xs text-gray-400">Kết quả tạo ảnh cho: <em>"${escapeHtml(prompt)}"</em></p>
+                    <div class="relative group rounded-xl overflow-hidden border border-white/15">
+                        <img src="${url}" alt="AI Generated" class="w-full h-auto object-cover">
+                        <a href="${url}" download="khanhai-image.jpg" target="_blank" class="absolute bottom-3 right-3 bg-black/75 hover:bg-black text-white text-xs px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition">
+                            <i class="fa-solid fa-download"></i> Tải ảnh về
+                        </a>
+                    </div>
+                </div>
+            `;
+            wrapper.appendChild(div);
+            scrollToBottom();
+        }
+
+        // Hiệu ứng đang suy nghĩ
+        function appendLoading() {
+            const wrapper = document.getElementById('messages-wrapper');
+            const id = 'loading-' + Date.now();
+            const div = document.createElement('div');
+            div.id = id;
+            div.className = 'flex items-center gap-3.5';
+            div.innerHTML = `
+                <div class="w-8 h-8 rounded-full bg-emerald-600 flex items-center justify-center flex-shrink-0">
+                    <i class="fa-solid fa-robot text-xs text-white"></i>
+                </div>
+                <div class="flex items-center gap-1.5 bg-[#2f2f2f] px-4 py-3 rounded-2xl">
+                    <span class="w-2 h-2 bg-gray-400 rounded-full typing-dot"></span>
+                    <span class="w-2 h-2 bg-gray-400 rounded-full typing-dot"></span>
+                    <span class="w-2 h-2 bg-gray-400 rounded-full typing-dot"></span>
+                </div>
+            `;
+            wrapper.appendChild(div);
+            scrollToBottom();
+            return id;
+        }
+
+        function removeLoading(id) {
+            const el = document.getElementById(id);
+            if (el) el.remove();
+        }
+
+        function addToHistorySidebar(text) {
+            const list = document.getElementById('history-list');
+            if (list.querySelector('.italic')) list.innerHTML = '';
+            const item = document.createElement('div');
+            item.className = 'px-3 py-2 rounded-lg hover:bg-[#212121] cursor-pointer truncate text-gray-300 text-xs transition';
+            item.innerText = text;
+            list.prepend(item);
+        }
+
+        function scrollToBottom() {
+            const container = document.getElementById('chat-container');
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function escapeHtml(text) {
+            const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' };
+            return text.replace(/[&<>"']/g, m => map[m]);
+        }
+    </script>
+</body>
+</html>
